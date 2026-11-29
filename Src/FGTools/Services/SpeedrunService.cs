@@ -579,6 +579,7 @@ namespace FGTools.Services
             var ez = Resources.FindObjectsOfTypeAll<COMMON_ObjectiveBase>().FirstOrDefault();
             ez?._charactersAchievingObjective.Clear();
 
+            CGM.CurrentGameSession._networkTimeManager.ResetToNewRemoteTime(0);
             CGM.GetPlayerData(FGBehaviour.FGCC.NetObject.NetID).completedLevel = false;
 
             if (SPResetPoints.Value && CGM.GameRules.IsScoringGame)

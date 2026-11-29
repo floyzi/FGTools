@@ -312,6 +312,7 @@ namespace FGTools.Internal.Behaviours
             for (var i = 0; i < FGCC.FXController._currentVolumeModifierBuffer.Count; i++)
                 FGCC.FXController.HandleExitVolumeModifier(FGCC.FXController._currentVolumeModifierBuffer[i], null);
 
+            CGM.CurrentGameSession._networkTimeManager.ResetToNewRemoteTime(0);
             CGM.FinishPreparationPhase();
             CGM.GameRules.RemovePlayerFromSuccessfulList(FGCC.NetObject.NetID.m_NetworkID);
 
