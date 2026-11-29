@@ -1,5 +1,4 @@
 ﻿extern alias wle;
-using Automation;
 using BepInEx.Unity.IL2CPP.Utils.Collections;
 using Events;
 using FG.Common;
@@ -9,29 +8,25 @@ using FGClient;
 using FGClient.UI;
 using FGClient.UI.Core;
 using FGTools.Content;
-using FGTools.Internal.Extensions;
 using FGTools.Services;
 using FGTools.Services.Logic;
 using FGTools.UI.Tabs.Logic;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.UI;
 using UniverseLib.UI;
 using UniverseLib.UI.Models;
-using wle::Wushu.LevelEditor.Runtime.UI.LevelBrowser;
 using static FGTools.Internal.Extensions.FLZ_Extensions;
 using static FGTools.Services.LocalizationService;
 using static FGTools.UI.FGToolsUI;
 using static FGTools.UI.ReadyPopups;
-using Debug = UnityEngine.Debug;
 
 namespace FGTools.UI.Tabs
 {
@@ -126,40 +121,11 @@ namespace FGTools.UI.Tabs
                 _genLevelBtn.OnClick += () => { IMG2FGCAlert(); };
                 UIFactory.SetLayoutElement(_genLevelBtn.GameObject, minHeight: 25, flexibleHeight: 0, flexibleWidth: 9999);
 
-                //deprecated
-                //ButtonRef repAll = UIFactory.CreateButton(img2fgc_actions, "repAll", $"{LocalizedStr("gui_img2fgc_replace")}", GUIRed);
-                //repAll.OnClick += () =>
-                //{
-
-                //    var tiles = Resources.FindObjectsOfTypeAll<LevelBrowserTileViewModel>().ToList().FindAll(x => x.name.Contains("Clone"));
-                //    var lvl = Path.Combine(Application.persistentDataPath, "Img2FGC.json");
-
-                //    if (!File.Exists(lvl))
-                //    {
-                //        ErrorPopup($"{LocalizedStr("img2fgc_uhh")}");
-                //        return;
-                //    }
-
-                //    if (tiles == null || tiles.Count == 0)
-                //    {
-                //        ErrorPopup($"{LocalizedStr("img2fgc_no_levels")}");
-                //        return;
-                //    }
-
-                //    foreach (var tile in tiles)
-                //    {
-                //        if (tile != null && tile.TileData != null && tile.TileData.level != null && tile.TileData.level._levelJSON != null && tile.TileData.level._levelJSON._url != null)
-                //            tile.TileData.level._levelJSON._url = $"file://{lvl}";
-                //    }
-
-                //};
-                //UIFactory.SetLayoutElement(repAll.GameObject, minHeight: 25, flexibleHeight: 0, flexibleWidth: 9999);
-
                 GameObject imageViewport = UIFactory.CreateVerticalGroup(ControlledObject, "ImageViewport", false, false, true, true, bgColor: new(1, 1, 1, 0), childAlignment: TextAnchor.MiddleCenter);
                 UIFactory.SetLayoutElement(imageViewport, flexibleWidth: 9999, flexibleHeight: 9999);
 
                 GameObject imageHolder = UIFactory.CreateUIObject("ImageHolder", imageViewport);
-                UnityEngine.UI.LayoutElement imageLayout = UIFactory.SetLayoutElement(imageHolder, 356, 170, 0, 0);
+                LayoutElement imageLayout = UIFactory.SetLayoutElement(imageHolder, 356, 170, 0, 0);
 
                 GameObject actualImageObj = UIFactory.CreateUIObject("ActualImage", imageHolder);
                 RectTransform actualRect = actualImageObj.GetComponent<RectTransform>();
@@ -173,10 +139,12 @@ namespace FGTools.UI.Tabs
 
         void IMG2FGCAlert()
         {
-            DoModal(new(LocalizedStr("img2fgc_title"), $"<size=70%>{LocalizedStr("img2fgc_desc")}</size>", UIModalMessage.ModalType.MT_OK_CANCEL, UIModalMessage.OKButtonType.Disruptive, new Action<bool>((wasok) =>
+            if (File.Exists(Launcher.IMG2FGCExe))
             {
-                if (wasok)
+                DoModal(new(LocalizedStr("img2fgc_title"), $"<size=70%>{LocalizedStr("img2fgc_desc")}</size>", UIModalMessage.ModalType.MT_OK_CANCEL, UIModalMessage.OKButtonType.Disruptive, new Action<bool>((wasok) =>
                 {
+                    if (!wasok) return;
+
                     var args =
                         $"--path-to-file \"{Path.Combine(Launcher.ImgDir, FGTServiceManager.GetService<MediaService>().imgPath)}\" " +
                         $"--width \"{imgWidth}\" " +
@@ -200,21 +168,108 @@ namespace FGTools.UI.Tabs
                     proc.Start();
 
                     CoroutineRunner.Instance.StartCoroutine(WaitForGen(proc).WrapToIl2Cpp());
+                }), hideLvl: ModalHideGUIType.ShowOnCancel));
+            }
+            else
+            {
+                DoModal(new(LocalizedStr("img2fgc_get_title"), $"<size=70%>{LocalizedStr("img2fgc_get_desc")}</size>", UIModalMessage.ModalType.MT_OK_CANCEL, UIModalMessage.OKButtonType.Disruptive, new Action<bool>((wasok) =>
+                {
+                    if (!wasok) return;
+
+                    CoroutineRunner.Instance.StartCoroutine(GetImg2Fgc().WrapToIl2Cpp());
+                }), hideLvl: ModalHideGUIType.ShowOnCancel));
+            }
+        }
+
+        IEnumerator GetImg2Fgc()
+        {
+            _genLevelBtn.Component.interactable = false;
+            UIManager.Instance.ShowScreen<LoadingSpinnerScreenViewModel>(new() { UseScrim = true });
+            var success = false;
+
+            try
+            {
+                var releases = UnityWebRequest.Get(Img2FgcReleases);
+                yield return releases.BeginWebRequest();
+
+                if (releases.responseCode < 200 || releases.responseCode > 299)
+                {
+                    CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_release_fail", [releases.responseCode]), FGT_Error_Color);
+                    yield break;
                 }
-            }), hideLvl: ModalHideGUIType.ShowOnCancel));
+                
+                JsonElement releasesJson = default;
+                try
+                {
+                    releasesJson = JsonSerializer.Deserialize<JsonElement>(releases.downloadHandler.text);
+                    if (releasesJson.ValueKind != JsonValueKind.Array) throw new InvalidDataException();
+                }
+                catch (Exception ex)
+                {
+                    CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_release_parse_fail", [ex]), FGT_Error_Color);
+                    yield break;
+                }
+
+                if (!releasesJson.EnumerateArray().FirstOrDefault().TryGetProperty("assets_url", out var assetUrl)) yield break;
+
+                var asset = UnityWebRequest.Get(assetUrl.GetString());
+                yield return asset.BeginWebRequest();
+
+                if (asset.responseCode < 200 || asset.responseCode > 299)
+                {
+                    CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_asset_fail", [asset.responseCode]), FGT_Error_Color);
+                    yield break;
+                }
+
+                JsonElement assetsJson = default;
+                try
+                {
+                    assetsJson = JsonSerializer.Deserialize<JsonElement>(asset.downloadHandler.text);
+                    if (assetsJson.ValueKind != JsonValueKind.Array) throw new InvalidDataException();
+                }
+                catch (Exception ex)
+                {
+                    CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_asset_parse_fail", [ex]), FGT_Error_Color);
+                    yield break;
+                }
+
+                var freshAsset = assetsJson.EnumerateArray().FirstOrDefault();
+                if (!freshAsset.TryGetProperty("browser_download_url", out var downloadUrl)) yield break;
+
+                var res = UnityWebRequest.Get(downloadUrl.GetString());
+                CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_start", [freshAsset.GetProperty("updated_at").GetDateTime()]), FGT_Info_Color);
+
+                yield return res.BeginWebRequest();
+
+                if (res.responseCode < 200 || res.responseCode > 299)
+                {
+                    CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_build_fail", [res.responseCode]), FGT_Error_Color);
+                    yield break;
+                }
+
+                File.WriteAllBytes(Launcher.IMG2FGCExe, res.downloadHandler.data);
+                success = true;
+                CreateNotification(LocalizedStr("img2fgc_get_notif"), LocalizedStr("img2fgc_get_end"), FGT_Info_Color);
+            }
+            finally
+            {
+                _genLevelBtn.Component.interactable = true;
+                UIManager.Instance.HideScreen<LoadingSpinnerScreenViewModel>();
+
+                if (!success && File.Exists(Launcher.IMG2FGCExe))
+                    File.Delete(Launcher.IMG2FGCExe);
+            }
         }
 
         IEnumerator WaitForGen(Process proc)
         {
             _genLevelBtn.Component.interactable = false;
-            UIManager.Instance.ShowScreen<ScrimViewModel>();
-            UIManager.Instance.ShowScreen<LoadingSpinnerScreenViewModel>();
+            UIManager.Instance.ShowScreen<LoadingSpinnerScreenViewModel>(new() { UseScrim = true });
 
             while (!proc.HasExited)
                 yield return null;
 
             _genLevelBtn.Component.interactable = true;
-            UIManager.Instance.HideScreen<ScrimViewModel>();
             UIManager.Instance.HideScreen<LoadingSpinnerScreenViewModel>();
 
             var lvl = Path.Combine(Application.persistentDataPath, "Img2FGC.json");

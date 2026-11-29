@@ -20,7 +20,6 @@ using static FGTools.Config.Config;
 using static FGTools.Internal.Extensions.FLZ_Extensions;
 using static FGTools.Services.LocalizationService;
 
-
 namespace FGTools.UI
 {
     public class ReadyPopups : FGTBase

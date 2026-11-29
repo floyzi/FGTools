@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <BuildNumber>138</BuildNumber>
+    <BuildNumber>150</BuildNumber>
   </PropertyGroup>
   <Target Name="SetBuildNum" BeforeTargets="GenerateBuildDetails" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
