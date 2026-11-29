@@ -410,6 +410,7 @@ namespace FGTools.Internal.Extensions
             {
                 FGTLog(LogLevel.Error, typeof(FLZ_Extensions), $"{nameof(CreateEULAModal)}(): couldn't show eula modal, fallback to regular\n\n{e}");
                 DoModal(new(title, content, ModalType.MT_OK, OKButtonType.Default, onClick));
+                UIManager.Instance.HideScreen<EULAPopupViewModel>(ScreenStackType.Popup);
             }
         }
     }

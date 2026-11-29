@@ -704,7 +704,7 @@ namespace FGTools.Services
             if (releases.responseCode < 200 || releases.responseCode > 299)
                 yield break;
 
-            JsonElement releasesJson = default;
+            JsonElement releasesJson;
             try
             {
                 releasesJson = JsonSerializer.Deserialize<JsonElement>(releases.downloadHandler.text);
