@@ -200,6 +200,14 @@ namespace FGTools.States
                     FGTServiceManager.GetService<RoundLoaderService>().SetupCMSRoundList();
                     FGTServiceManager.GetService<StatisticsService>().ValidateStats(GlobalGameStateClient.Instance.PlayerProfile.PlatformAccountName);
                     FGTServiceManager.GetService<CosmeticsService>().Load();
+
+                    var onlineCheck = FGTServiceManager.GetService<OnlineCheckService>();
+                    if (!string.IsNullOrEmpty(onlineCheck.LatestRelease))
+                    {
+                        var formattedVer = onlineCheck.LatestRelease.ToLower().Replace("v", "");
+                        if (formattedVer != FGToolsBuildDetails.Version)
+                            DoModal(new(LocalizedStr("update_title"), $"{LocalizedStr("update_desc", [formattedVer, onlineCheck.LatestReleaseDate])}", UIModalMessage.ModalType.MT_OK, UIModalMessage.OKButtonType.Positive, hideLvl: ModalHideGUIType.KeepHidden, priority: 1002));
+                    }
                 });
                
                 StateManager.HandleFGTState(FGTStateManager.ToolsState.Menu);

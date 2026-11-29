@@ -104,13 +104,6 @@ namespace FGTools.States
                 })));
             }
 
-            string currVer = FGToolsBuildDetails.Version;
-
-            var oS = FGTServiceManager.GetService<OnlineCheckService>();
-
-            if (FGTTargetSettings.UpdateNotification && oS.FGTContent.Config.OutdatedVersions != null && oS.FGTContent.Config.OutdatedVersions.Contains(currVer))
-                CreateNotification(LocalizedStr("msg_outdated_ver_title"), LocalizedStr("msg_outdated_ver_short", [oS.FGTContent.Meta.FgtVersion]), FGT_Warning_Color);
-
             FGTServiceManager.GetService<StatisticsService>().CurrentStats.TotalRoundsLoaded++;
             FGBehaviour.OnGameplayBegin();
 

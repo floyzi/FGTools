@@ -61,6 +61,8 @@ namespace FGTools.Services
         Action<Newsfeed.UpdatedEvent> _newsfeedUpdate;
         public string ChecksDisplay = string.Empty;
         internal FGTContentData FGTContent;
+        internal string LatestRelease;
+        internal DateTime LatestReleaseDate;
 
         readonly Dictionary<MirrorType, string> KnownMirrors = new() 
         {
@@ -89,8 +91,11 @@ namespace FGTools.Services
             {
                 output.AppendLine($"Content Version: {FGTContent.ContentVersion}");
                 output.AppendLine($"Latest ver: {FGTContent.Meta.FgtVersion}");
-                output.AppendLine($"Target ver: {FGTContent.Config.TargetFgVersions[0]} ({FGTContent.Config.TargetFgVersions.Count()})");
+                output.AppendLine($"Target ver: {FGTContent.Config.TargetFgVersions[0]} ({FGTContent.Config.TargetFgVersions.Count})");
             }
+
+            output.AppendLine($"LatestRelease: {LatestRelease}");
+            output.AppendLine($"LatestReleaseDate: {LatestReleaseDate}");
 
             if (FGTContent?.ThemeData != null)
                 output.AppendLine($"WebThemes: {FGTContent.ThemeData.Count}");
@@ -448,7 +453,6 @@ namespace FGTools.Services
             ResetAll();
             DoModal(new(LocalizedStr("gui_downloading_title"), LocalizedStr("gui_downloading_desc"), FGClient.UI.UIModalMessage.ModalType.MT_NO_BUTTONS, FGClient.UI.UIModalMessage.OKButtonType.Default, priority: 9999));
 
-
             if (string.IsNullOrWhiteSpace(ContentSourceOverride.Value) || !ContentSourceOverride.Value.Contains('.'))
             {
                 if (ContentMirror.Value == MirrorType.Auto)
@@ -657,6 +661,9 @@ namespace FGTools.Services
                 Checks++;
             }
 
+            //version
+            yield return CheckVersion();
+
             if (!CheckCompleteAtLeastOnce)
                 CheckCompleteAtLeastOnce = true;
 
@@ -687,6 +694,35 @@ namespace FGTools.Services
             yield return new WaitForEndOfFrame();
 
             GlobalGameStateClient.Instance._mainMenuManager.OnTitleScreenComplete();
+        }
+
+        IEnumerator CheckVersion()
+        {
+            var releases = UnityWebRequest.Get(FGToolsReleases);
+            yield return releases.BeginWebRequest();
+
+            if (releases.responseCode < 200 || releases.responseCode > 299)
+                yield break;
+
+            JsonElement releasesJson = default;
+            try
+            {
+                releasesJson = JsonSerializer.Deserialize<JsonElement>(releases.downloadHandler.text);
+                if (releasesJson.ValueKind != JsonValueKind.Array) throw new InvalidDataException();
+            }
+            catch (Exception ex)
+            {
+                FGTLog(LogLevel.Warning, GetType(), $"Release check - {ex}");
+                yield break;
+            }
+
+            var latestRelease = releasesJson.EnumerateArray().FirstOrDefault();
+
+            if (latestRelease.TryGetProperty("tag_name", out var tag))
+                LatestRelease = tag.GetString();
+
+            if (latestRelease.TryGetProperty("updated_at", out var date))
+                LatestReleaseDate = date.GetDateTime();
         }
 
         IEnumerator DownloadProgress(UnityWebRequestAsyncOperation operation, string progress_bar_id, string special_msg = null)

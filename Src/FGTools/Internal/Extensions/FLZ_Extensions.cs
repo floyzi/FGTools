@@ -356,53 +356,61 @@ namespace FGTools.Internal.Extensions
 
         public static void CreateEULAModal(string title, string content, Action<bool> onClick, bool oneBtn = false)
         {
-            if (UIManager.Instance.GetScreen<EULAPopupViewModel>(ScreenStackType.Popup) != null) return;
-
-            var localisedBckp = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
-
-            foreach (var str in CMSLoader.Instance._localisedStrings._localisedStrings)
+            try
             {
-                localisedBckp.Add(str.key, str.value);
+                if (UIManager.Instance.GetScreen<EULAPopupViewModel>(ScreenStackType.Popup) != null) return;
+
+                var localisedBckp = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
+
+                foreach (var str in CMSLoader.Instance._localisedStrings._localisedStrings)
+                {
+                    localisedBckp.Add(str.key, str.value);
+                }
+
+                UIManager.Instance.ShowScreen<EULAPopupViewModel>(new()
+                {
+                    Data = new EulaDetails(new HttpGetNewEulaResponse()
+                    {
+                        Title = title,
+                        Body = content,
+                        Version = 1,
+                        Key = "fallguys",
+                        Locale = "en",
+                    }),
+                    ScreenStack = ScreenStackType.Popup,
+                    UseScrim = true,
+                    OnClosedAction = new Action(() =>
+                    {
+                        //it just removes specific strings for no reason at all, not wasting my time to figure it out
+                        CMSLoader.Instance._localisedStrings._localisedStrings = localisedBckp;
+                    })
+                });
+
+                var inst = UIManager.Instance.GetScreen<EULAPopupViewModel>(ScreenStackType.Popup);
+                inst.gameObject.transform.GetChild(3).gameObject.SetActive(false);
+                inst.gameObject.transform.GetChild(4).gameObject.SetActive(false);
+
+                foreach (var btn in inst.gameObject.transform.GetChild(2).transform.GetComponentsInChildren<UIButtonSolo>())
+                {
+                    bool isAccept = btn.name.Contains("GlyphTextCalltoActionButton");
+
+                    btn._onClick.AddListener(new Action(() =>
+                    {
+                        onClick?.Invoke(isAccept);
+                        inst.OnAgreementAccepted();
+                    }));
+
+                    if (!isAccept && oneBtn)
+                        btn.gameObject.SetActive(false);
+                }
+
+                inst.UpdateText(false);
             }
-
-            UIManager.Instance.ShowScreen<EULAPopupViewModel>(new()
+            catch (Exception e)
             {
-                Data = new EulaDetails(new HttpGetNewEulaResponse()
-                {
-                    Title = title,
-                    Body = content,
-                    Version = 1,
-                    Key = "fallguys",
-                    Locale = "en",
-                }),
-                ScreenStack = ScreenStackType.Popup,
-                UseScrim = true,
-                OnClosedAction = new Action(() =>
-                {
-                    //it just removes specific strings for no reason at all, not wasting my time to figure it out
-                    CMSLoader.Instance._localisedStrings._localisedStrings = localisedBckp;
-                })
-            });
-
-            var inst = UIManager.Instance.GetScreen<EULAPopupViewModel>(ScreenStackType.Popup);
-            inst.gameObject.transform.GetChild(3).gameObject.SetActive(false);
-            inst.gameObject.transform.GetChild(4).gameObject.SetActive(false);
-
-            foreach (var btn in inst.gameObject.transform.GetChild(2).transform.GetComponentsInChildren<UIButtonSolo>())
-            {
-                bool isAccept = btn.name.Contains("GlyphTextCalltoActionButton");
-
-                btn._onClick.AddListener(new Action(() =>
-                {
-                    onClick?.Invoke(isAccept);
-                    inst.OnAgreementAccepted();
-                }));
-
-                if (!isAccept && oneBtn)
-                    btn.gameObject.SetActive(false);
+                FGTLog(LogLevel.Error, typeof(FLZ_Extensions), $"{nameof(CreateEULAModal)}(): couldn't show eula modal, fallback to regular\n\n{e}");
+                DoModal(new(title, content, ModalType.MT_OK, OKButtonType.Default, onClick));
             }
-
-            inst.UpdateText(false);
         }
     }
 }

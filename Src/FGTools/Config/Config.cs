@@ -9,7 +9,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using UnityEngine;
-using static FG.Benchmarking.ClientRoundFlow.RoundLoading;
 using static FGTools.Internal.Extensions.FLZ_Extensions;
 using static FGTools.UI.ReadyPopups;
 using KeyCode = UnityEngine.KeyCode;
