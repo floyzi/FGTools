@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using Events;
+﻿using Events;
 using FG.Common;
 using FG.Common.Definition;
 using FGClient;
@@ -14,6 +8,13 @@ using FGTools.Config;
 using FGTools.Internal.Extensions;
 using FGTools.Services.Logic;
 using FGTools.UI;
+using Il2CppInterop.Runtime;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -58,46 +59,45 @@ namespace FGTools.Services
         public void SetDataForPreset(string name)
         {
             var loadout = GlobalGameStateClient.Instance.PlayerProfile.CustomisationSelections;
-            if (loadout != null)
+            if (loadout == null) return;
+
+            List<string> firstWheel = [];
+            List<string> secondWheel = [];
+
+            foreach (var item in loadout.FirstWheelOptions)
             {
-                List<string> firstWheel = [];
-                List<string> secondWheel = [];
-
-                foreach (var item in loadout.FirstWheelOptions)
-                {
-                    firstWheel.Add(item.name);
-                }
-
-                foreach (var item in loadout.SecondWheelOptions)
-                {
-                    secondWheel.Add(item.name);
-                }
-
-                var newPreset = new PresetBase()
-                {
-                    Name = name,
-                    CreationDate = DateTime.Now,
-                    PresetContent = new()
-                    {
-                        Color = loadout.ColourOption.name,
-                        Pattern = loadout.PatternOption.name,
-                        Faceplate = loadout.FaceplateOption.name,
-                        Lower = loadout.CostumeBottomOption.name,
-                        Upper = loadout.CostumeTopOption.name,
-                        Victory = loadout.VictoryPoseOption.name,
-                        Nameplate = loadout.NameplateOption.name,
-                        Nickname = loadout.NicknameOption.ItemId,   
-                        FirstWheel = firstWheel,
-                        SecondWheel = secondWheel,
-                    }
-                };
-                var path = Path.Combine(Launcher.PresetsDir, $"FGTPreset_{name}.json");
-                File.WriteAllText(path, JsonSerializer.Serialize(newPreset));
-                if (Presets.ContainsKey(name))
-                    Presets.Remove(name);
-
-                Presets.Add(newPreset.Name, new() { { path, newPreset } });
+                firstWheel.Add(item.name);
             }
+
+            foreach (var item in loadout.SecondWheelOptions)
+            {
+                secondWheel.Add(item.name);
+            }
+
+            var newPreset = new PresetBase()
+            {
+                Name = name,
+                CreationDate = DateTime.Now,
+                PresetContent = new()
+                {
+                    Color = loadout.ColourOption.name,
+                    Pattern = loadout.PatternOption.name,
+                    Faceplate = loadout.FaceplateOption.name,
+                    Lower = loadout.CostumeBottomOption.name,
+                    Upper = loadout.CostumeTopOption.name,
+                    Victory = loadout.VictoryPoseOption.name,
+                    Nameplate = loadout.NameplateOption.name,
+                    Nickname = loadout.NicknameOption.ItemId,
+                    FirstWheel = firstWheel,
+                    SecondWheel = secondWheel,
+                }
+            };
+            var path = Path.Combine(Launcher.PresetsDir, $"FGTPreset_{name}.json");
+
+            File.WriteAllText(path, JsonSerializer.Serialize(newPreset));
+            if (Presets.ContainsKey(name)) Presets.Remove(name);
+
+            Presets.Add(newPreset.Name, new() { { path, newPreset } });
         }
 
         public string PreviewPresetContent(string name)
@@ -313,6 +313,8 @@ namespace FGTools.Services
 
             PresetsDrop.AddOptions(a);
             PresetsDrop.Hide();
+
+            OnPresetsDropSelect(0);
         }
 
         public void OnPresetsDropSelect(int index)
@@ -337,8 +339,7 @@ namespace FGTools.Services
                     if (wasOk)
                     {
                         File.Delete(Path.Combine(SelectedPresetPath));
-                        if (Presets.ContainsKey(SelectedPresetName))
-                            Presets.Remove(SelectedPresetName);
+                        if (Presets.ContainsKey(SelectedPresetName)) Presets.Remove(SelectedPresetName);
 
                         InitPresetsDrop();
                     }
@@ -357,10 +358,12 @@ namespace FGTools.Services
         public void MakeNewPresetPopup()
         {
             AddCMSString("preset_holder", $"{LocalizedStr("preset_holder")}");
-            UniversalUI.SetUIActive(UniverseGUID, false); FGToolsUI.Instance.UIRoot.gameObject.SetActive(false); StateManager.InternalState.LoaderUIToggle = false;
-            string presetName = "";
 
-            var ModalMessageDataDisclaimer = new ModalMessageWithInputFieldData
+            UniversalUI.SetUIActive(UniverseGUID, false); 
+            FGToolsUI.Instance.UIRoot.gameObject.SetActive(false); 
+            StateManager.InternalState.LoaderUIToggle = false;
+
+            PopupManager.Instance.Show(PopupInteractionType.Error, new ModalMessageWithInputFieldData
             {
                 Title = LocalizedStr("newpreset_title"),
                 Message = LocalizedStr("newpreset_desc"),
@@ -368,25 +371,21 @@ namespace FGTools.Services
                 LocaliseTitle = UIModalMessage.LocaliseOption.NotLocalised,
                 ModalType = UIModalMessage.ModalType.MT_OK_CANCEL,
                 OkButtonType = UIModalMessage.OKButtonType.Default,
-                OnCloseButtonPressed = new Action<bool>(wasOk =>
+                OnInputFieldModalClosed = DelegateSupport.ConvertDelegate<ModalMessageWithInputFieldViewModel.ModalMessageClosedDelegate>(new Action<bool, string>((wasOk, input) =>
                 {
-                    if (wasOk)
-                    {
-                        SetDataForPreset(presetName);
-                    }
+                    if (string.IsNullOrEmpty(input)) return;
+
+                    if (wasOk) SetDataForPreset(input);
 
                     InitPresetsDrop();
                     UniversalUI.SetUIActive(UniverseGUID, true);
                     FGToolsUI.Instance.UIRoot.gameObject.SetActive(true);
-                    StateManager.InternalState.LoaderUIToggle = true;
-                }),
-                InputTextPlaceholder = "preset_holder",
-            };
 
-            PopupManager.Instance.Show(PopupInteractionType.Error, ModalMessageDataDisclaimer);
-            AudioManager.PlayOneShot(AudioManager.EventMasterData.GenericPopUpAppears);
-            GameObject inputfiledig = GameObject.Find("InputField");
-            inputfiledig.GetComponent<TMP_InputField>().onValueChanged.AddListener(new Action<string>(val => { presetName = val; }));
+                    StateManager.InternalState.LoaderUIToggle = true;
+                })),
+                InputTextPlaceholder = "preset_holder",
+                AllowBlankMessage = false
+            });
         }
 
         public override void UpdateService()
