@@ -41,6 +41,15 @@ namespace FGTools.HarmonyPatches
             return false;
         }
 
+        [HarmonyPatch(typeof(FallguyCustomisationHandler), nameof(FallguyCustomisationHandler.Init)), HarmonyPrefix]
+        static bool LodPatch(FallguyCustomisationHandler __instance)
+        {
+            //terrible solution that i should relook later
+            if (__instance.GetComponent<FallGuysCharacterControllerInput>()) __instance._shouldApplyLods = false;
+            return true;
+        }
+
+
         [HarmonyPatch(typeof(AFKManager), nameof(AFKManager.Init)), HarmonyPrefix]
         static bool Start(AFKManager __instance)
         {

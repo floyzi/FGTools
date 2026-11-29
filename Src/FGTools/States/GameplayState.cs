@@ -187,47 +187,55 @@ namespace FGTools.States
 
         internal void ResetRandomCosmetics()
         {
-            var sect = GlobalGameStateClient.Instance.PlayerProfile.CustomisationSelections;
+            var sect = GlobalGameStateClient.Instance?.PlayerProfile?.CustomisationSelections;
+            if (sect == null) return;
 
-            FGBehaviour.FGCC.CustomisationHandler.UpdateCostumeOption(sect.CostumeTopOption, false);
-            FGBehaviour.FGCC.CustomisationHandler.UpdateCostumeOption(sect.CostumeBottomOption, false);
-            FGBehaviour.FGCC.CustomisationHandler.UpdateColourOption(sect.ColourOption);
-            FGBehaviour.FGCC.CustomisationHandler.UpdateFaceplateColours(sect.FaceplateOption);
-            FGBehaviour.FGCC.CustomisationHandler.UpdatePatternTexture(sect.PatternOption);
-
-            var emotes = new Il2CppReferenceArray<EmotesOption>(8);
-            var tempList1 = new Il2CppSystem.Collections.Generic.List<ItemDefinitionSO>(8);
-            var tempList2 = new Il2CppSystem.Collections.Generic.List<ItemDefinitionSO>(8);
-            int globalIndex = 0;
-
-            for (int i = 0; i < sect.FirstWheelOptions.Count; i++)
+            try
             {
-                var itm = sect.FirstWheelOptions[i];
-                if (itm.CMSGroupID == "cosmetics_emotes")
-                    emotes[globalIndex] = itm.Cast<EmotesOption>();
+                FGBehaviour.FGCC.CustomisationHandler.UpdateCostumeOption(sect.CostumeTopOption, false);
+                FGBehaviour.FGCC.CustomisationHandler.UpdateCostumeOption(sect.CostumeBottomOption, false);
+                FGBehaviour.FGCC.CustomisationHandler.UpdateColourOption(sect.ColourOption);
+                FGBehaviour.FGCC.CustomisationHandler.UpdateFaceplateColours(sect.FaceplateOption);
+                FGBehaviour.FGCC.CustomisationHandler.UpdatePatternTexture(sect.PatternOption);
 
-                tempList1.Add(itm);
-                globalIndex++;
+                var emotes = new Il2CppReferenceArray<EmotesOption>(8);
+                var tempList1 = new Il2CppSystem.Collections.Generic.List<ItemDefinitionSO>(8);
+                var tempList2 = new Il2CppSystem.Collections.Generic.List<ItemDefinitionSO>(8);
+                int globalIndex = 0;
+
+                for (int i = 0; i < sect.FirstWheelOptions.Count; i++)
+                {
+                    var itm = sect.FirstWheelOptions[i];
+                    if (itm.CMSGroupID == "cosmetics_emotes")
+                        emotes[globalIndex] = itm.Cast<EmotesOption>();
+
+                    tempList1.Add(itm);
+                    globalIndex++;
+                }
+
+                for (int i = 0; i < sect.SecondWheelOptions.Count; i++)
+                {
+                    var itm = sect.SecondWheelOptions[i];
+                    if (itm.CMSGroupID == "cosmetics_emotes")
+                        emotes[globalIndex] = itm.Cast<EmotesOption>();
+
+                    tempList2.Add(itm);
+                    globalIndex++;
+                }
+
+                XRayUtils.RemoveXRayControllerForCharacter(FGBehaviour.FGCC);
+
+                FGBehaviour.FGCC.SetSocialOptions(sect.FirstWheelOptions, sect.SecondWheelOptions, emotes);
+
+                if (PrimeHandler != null)
+                {
+                    PrimeHandler.HighlightedSocialWheel.SocialItemsDictionary[WheelType.Phrases] = tempList1;
+                    PrimeHandler.HighlightedSocialWheel.SocialItemsDictionary[WheelType.EmotesAndEmoticons] = tempList2;
+                }
             }
-
-            for (int i = 0; i < sect.SecondWheelOptions.Count; i++)
+            catch (Exception e)
             {
-                var itm = sect.SecondWheelOptions[i];
-                if (itm.CMSGroupID == "cosmetics_emotes")
-                    emotes[globalIndex] = itm.Cast<EmotesOption>();
-
-                tempList2.Add(itm);
-                globalIndex++;
-            }
-
-            XRayUtils.RemoveXRayControllerForCharacter(FGBehaviour.FGCC);
-
-            FGBehaviour.FGCC.SetSocialOptions(sect.FirstWheelOptions, sect.SecondWheelOptions, emotes);
-
-            if (PrimeHandler != null)
-            {
-                PrimeHandler.HighlightedSocialWheel.SocialItemsDictionary[WheelType.Phrases] = tempList1;
-                PrimeHandler.HighlightedSocialWheel.SocialItemsDictionary[WheelType.EmotesAndEmoticons] = tempList2;
+                FGTLog(LogLevel.Error, GetType(), e);
             }
         }
 
