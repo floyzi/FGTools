@@ -300,36 +300,6 @@ namespace FGTools.Internal.Extensions
 
         }
 
-        internal static T GetItem<T>(string id) where T : ScriptableObject
-        {
-            foreach (T option in Resources.FindObjectsOfTypeAll<T>())
-            {
-                if (option.name == id)
-                    return option;
-            }
-            return null;
-        }
-
-        internal static string GetItemName(string id)
-        {
-            foreach (ItemDefinitionSO option in Resources.FindObjectsOfTypeAll<ItemDefinitionSO>())
-            {
-                if (option.name == id)
-                    return option.Cast<ItemDefinitionSO>().DisplayName;
-            }
-
-            foreach (LocalisedStrings str in Resources.FindObjectsOfTypeAll<LocalisedStrings>())
-            {
-                foreach (var pair in str._localisedStrings)
-                {
-                    if (pair.key == id)
-                        return pair.value;
-                }
-            }
-
-            return LocalizedStr("gui_unable_get_name");
-        }
-
         internal static byte[] GetFileInZip(byte[] zipContent, string file)
         {
             if (zipContent == null ||  zipContent.Length == 0) return null;
