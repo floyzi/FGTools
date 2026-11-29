@@ -5,6 +5,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Mediatonic.Networking;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -29,7 +30,7 @@ namespace FGTools.LocalServer.CustomMessages
             AssemblyVersion = netReader.ReadString();
             ID = Guid.Parse(netReader.ReadString());
             Commit = netReader.ReadString();
-            Date = DateTime.Parse(netReader.ReadString());
+            Date = DateTime.ParseExact(netReader.ReadString(), "O", CultureInfo.InvariantCulture);
             NetworkID = new(netReader.ReadUInt64());
         }
 
@@ -41,7 +42,7 @@ namespace FGTools.LocalServer.CustomMessages
             netWriter.Write(FGToolsBuildDetails.AssemblyVersion);
             netWriter.Write(FGToolsBuildDetails.BuildId.ToString());
             netWriter.Write(FGToolsBuildDetails.CommitHash);
-            netWriter.Write(Launcher.BuildDate.ToString());
+            netWriter.Write(Launcher.BuildDate.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
             netWriter.Write(GlobalGameStateClient.Instance.GetLocalClientNetworkID().NetworkID);
 
             var segment = netWriter.AsArraySegment();
