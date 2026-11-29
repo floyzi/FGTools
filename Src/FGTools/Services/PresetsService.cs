@@ -9,6 +9,8 @@ using FGTools.Internal.Extensions;
 using FGTools.Services.Logic;
 using FGTools.UI;
 using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppSystem.Data;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,25 +29,33 @@ namespace FGTools.Services
 {
     internal class PresetsService : FGTService, IFGTGUIHelper
     {
+        const int CURR_PRESET_VER = 2;
         public class PresetBase
         {
             public string Name { get; set; }
             public DateTime CreationDate { get; set; }
             public PresetJson PresetContent { get; set; }
+            public int Version { get; set; }
+        }
+
+        public class PresetItem(string itemId, string groupId)
+        {
+            public string ItemId { get; set; } = itemId;
+            public string GroupId { get; set; } = groupId;
         }
 
         public class PresetJson
         {
-            public string Color { get; set; }
-            public string Pattern { get; set; }
-            public string Faceplate { get; set; }
-            public string Upper { get; set; }
-            public string Lower { get; set; }
-            public string Victory { get; set; }
-            public string Nameplate { get; set; }
-            public string Nickname { get; set; }
-            public List<string> FirstWheel {  get; set; }
-            public List<string> SecondWheel { get; set; }
+            public PresetItem Color { get; set; }
+            public PresetItem Pattern { get; set; }
+            public PresetItem Faceplate { get; set; }
+            public PresetItem Upper { get; set; }
+            public PresetItem Lower { get; set; }
+            public PresetItem Victory { get; set; }
+            public PresetItem Nameplate { get; set; }
+            public PresetItem Nickname { get; set; }
+            public List<PresetItem> FirstWheel {  get; set; }
+            public List<PresetItem> SecondWheel { get; set; }
         }
 
         public Dictionary<string, Dictionary<string, PresetBase>> Presets;
@@ -61,17 +71,17 @@ namespace FGTools.Services
             var loadout = GlobalGameStateClient.Instance.PlayerProfile.CustomisationSelections;
             if (loadout == null) return;
 
-            List<string> firstWheel = [];
-            List<string> secondWheel = [];
+            List<PresetItem> firstWheel = [];
+            List<PresetItem> secondWheel = [];
 
             foreach (var item in loadout.FirstWheelOptions)
             {
-                firstWheel.Add(item.name);
+                firstWheel.Add(new(item.ItemId, item.CMSGroupID));
             }
 
             foreach (var item in loadout.SecondWheelOptions)
             {
-                secondWheel.Add(item.name);
+                secondWheel.Add(new(item.ItemId, item.CMSGroupID));
             }
 
             var newPreset = new PresetBase()
@@ -80,17 +90,18 @@ namespace FGTools.Services
                 CreationDate = DateTime.Now,
                 PresetContent = new()
                 {
-                    Color = loadout.ColourOption.name,
-                    Pattern = loadout.PatternOption.name,
-                    Faceplate = loadout.FaceplateOption.name,
-                    Lower = loadout.CostumeBottomOption.name,
-                    Upper = loadout.CostumeTopOption.name,
-                    Victory = loadout.VictoryPoseOption.name,
-                    Nameplate = loadout.NameplateOption.name,
-                    Nickname = loadout.NicknameOption.ItemId,
+                    Color = new(loadout.ColourOption.ItemId, loadout.ColourOption.CMSGroupID),
+                    Pattern = new(loadout.PatternOption.ItemId, loadout.PatternOption.CMSGroupID),
+                    Faceplate = new(loadout.FaceplateOption.ItemId, loadout.FaceplateOption.CMSGroupID),
+                    Lower = new(loadout.CostumeBottomOption.ItemId, loadout.CostumeBottomOption.CMSGroupID),
+                    Upper = new(loadout.CostumeTopOption.ItemId, loadout.CostumeTopOption.CMSGroupID),
+                    Victory = new(loadout.VictoryPoseOption.ItemId, loadout.VictoryPoseOption.CMSGroupID),
+                    Nameplate = new(loadout.NameplateOption.ItemId, loadout.NameplateOption.CMSGroupID),
+                    Nickname = new(loadout.NicknameOption.ItemId, loadout.NicknameOption.CMSGroupID),
                     FirstWheel = firstWheel,
                     SecondWheel = secondWheel,
-                }
+                },
+                Version = CURR_PRESET_VER
             };
             var path = Path.Combine(Launcher.PresetsDir, $"FGTPreset_{name}.json");
 
@@ -103,64 +114,67 @@ namespace FGTools.Services
         public string PreviewPresetContent(string name)
         {
             var preset = PresetFromPath(Path.Combine(Launcher.PresetsDir, name));
-            if (preset != null)
+            if (preset == null) return string.Empty;
+
+            if (preset.Version != CURR_PRESET_VER) return "Unsupported outdated preset, you may recreate it (sorry!!)";
+
+            int wheelIndex = 1;
+            int[] idx = new int[3];
+            for (int i = 0; i < idx.Length; i++)
             {
-                int wheelIndex = 1;
-                int[] idx = new int[3];
-                for (int i = 0; i < idx.Length; i++)
-                {
-                    idx[i] = 1;
-                }
-
-                var sb = new StringBuilder();
-                sb.AppendLine($"<b>{LocalizedStr("gui_preset_info")} | {LocalizedStr("gui_preset_date")}: {preset.CreationDate}</b>\n".ToUpper());
-                sb.AppendLine($"- {LocalizedStr("gui_preset_color")}: <color=grey><i>{preset.PresetContent.Color}</i></color> - <i>{CustomisationManager.Instance.GetColourOptionWithId(preset.PresetContent.Color, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_pattern")}: <color=grey><i>{preset.PresetContent.Pattern}</i></color> - <i>{CustomisationManager.Instance.GetSkinPatternOptionWithId(preset.PresetContent.Pattern, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_faceplate")}: <color=grey><i>{preset.PresetContent.Faceplate}</i></color> - <i>{CustomisationManager.Instance.GetFaceplateOptionWithId(preset.PresetContent.Faceplate, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_upper")}: <color=grey><i>{preset.PresetContent.Upper}</i></color> - <i>{CustomisationManager.Instance.GetUpperCostumeWithId(preset.PresetContent.Upper, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_bottom")}: <color=grey><i>{preset.PresetContent.Lower}</i></color> - <i>{CustomisationManager.Instance.GetLowerCostumeWithId(preset.PresetContent.Lower, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_nickname")}: <color=grey><i>{preset.PresetContent.Nickname}</i></color> - <i>{CustomisationManager.Instance.GetNicknameOptionWithId(preset.PresetContent.Nickname, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_nameplate")}: <color=grey><i>{preset.PresetContent.Nameplate}</i></color> - <i>{CustomisationManager.Instance.GetNameplateOptionWithId(preset.PresetContent.Nameplate, true).DisplayName}</i>");
-                sb.AppendLine($"- {LocalizedStr("gui_preset_win_anim")}: <color=grey><i>{preset.PresetContent.Victory}</i></color> - <i>{CustomisationManager.Instance.GetVictoryOptionWithId(preset.PresetContent.Victory, true).DisplayName}</i>");
-                sb.AppendLine($"");
-
-                foreach (var wheel in new[] { preset.PresetContent.FirstWheel, preset.PresetContent.SecondWheel })
-                {
-                    foreach (var str in wheel)
-                    {
-                        string type = "";
-                        int index = -1;
-                        string dispName = "";
-
-                        if (str.Contains("Emote"))
-                        {
-                            type = "gui_preset_emotes";
-                            dispName = CustomisationManager.Instance.GetEmoteOptionWithId(str, true).DisplayName;
-                            index = idx[0]++;
-                        }
-                        else if (str.Contains("Emoji"))
-                        {
-                            type = "gui_preset_emoticon";
-                            dispName = CustomisationManager.Instance.GetEmoticonOptionWithId(str, true).DisplayName;
-                            index = idx[1]++;
-                        }
-                        else if (str.Contains("Phrase"))
-                        {
-                            type = "gui_preset_phrase";
-                            dispName = CustomisationManager.Instance.GetPhraseOptionWithId(str, true).DisplayName;
-                            index = idx[2]++;
-                        }
-
-                        sb.AppendLine($"- {LocalizedStr(wheel == preset.PresetContent.FirstWheel ? "gui_preset_first_wheel" : "gui_preset_second_wheel")} {wheelIndex} ({LocalizedStr(type)} {index}): <color=grey><i>{str}</i></color> - <i>{dispName}</i>");
-                        wheelIndex++;
-                    }
-                    wheelIndex = 1;
-                    sb.AppendLine($"");
-                }
-
-                return sb.ToString();
+                idx[i] = 1;
             }
-            return string.Empty;
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"<b>{LocalizedStr("gui_preset_info")} | {LocalizedStr("gui_preset_date")}: {preset.CreationDate}</b>\n".ToUpper());
+            sb.AppendLine($"- {LocalizedStr("gui_preset_color")}: <color=grey><i>{preset.PresetContent.Color.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetColourOptionWithId(preset.PresetContent.Color.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_pattern")}: <color=grey><i>{preset.PresetContent.Pattern.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetSkinPatternOptionWithId(preset.PresetContent.Pattern.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_faceplate")}: <color=grey><i>{preset.PresetContent.Faceplate.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetFaceplateOptionWithId(preset.PresetContent.Faceplate.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_upper")}: <color=grey><i>{preset.PresetContent.Upper.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetUpperCostumeWithId(preset.PresetContent.Upper.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_bottom")}: <color=grey><i>{preset.PresetContent.Lower.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetLowerCostumeWithId(preset.PresetContent.Lower.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_nickname")}: <color=grey><i>{preset.PresetContent.Nickname.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetNicknameOptionWithId(preset.PresetContent.Nickname.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_nameplate")}: <color=grey><i>{preset.PresetContent.Nameplate.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetNameplateOptionWithId(preset.PresetContent.Nameplate.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"- {LocalizedStr("gui_preset_win_anim")}: <color=grey><i>{preset.PresetContent.Victory.ItemId}</i></color> - <i>{CustomisationManager.Instance.GetVictoryOptionWithId(preset.PresetContent.Victory.ItemId, true).DisplayName}</i>");
+            sb.AppendLine($"");
+
+            foreach (var wheel in new[] { preset.PresetContent.FirstWheel, preset.PresetContent.SecondWheel })
+            {
+                foreach (var item in wheel)
+                {
+                    string type = "";
+                    int index = -1;
+                    string dispName = "";
+
+                    switch (item.GroupId)
+                    {
+                        case "cosmetics_emotes":
+                            type = "gui_preset_emotes";
+                            dispName = CustomisationManager.Instance.GetEmoteOptionWithId(item.ItemId, true).DisplayName;
+                            index = idx[0]++;
+                            break;
+                        case "cosmetics_emoticons":
+                            type = "gui_preset_emoticon";
+                            dispName = CustomisationManager.Instance.GetEmoticonOptionWithId(item.ItemId, true).DisplayName;
+                            index = idx[1]++;
+                            break;
+                        case "cosmetics_phrases":
+                            type = "gui_preset_phrase";
+                            dispName = CustomisationManager.Instance.GetPhraseOptionWithId(item.ItemId, true).DisplayName;
+                            index = idx[2]++;
+                            break;
+                        default:
+                            dispName = $"Not Supported ({item.GroupId})";
+                            break;
+                    }
+
+                    sb.AppendLine($"- {LocalizedStr(wheel == preset.PresetContent.FirstWheel ? "gui_preset_first_wheel" : "gui_preset_second_wheel")} {wheelIndex} ({LocalizedStr(type)} {index}): <color=grey><i>{item.ItemId}</i></color> - <i>{dispName}</i>");
+                    wheelIndex++;
+                }
+                wheelIndex = 1;
+                sb.AppendLine($"");
+            }
+
+            return sb.ToString();
         }
 
 
@@ -174,20 +188,17 @@ namespace FGTools.Services
 
             var sect = GlobalGameStateClient.Instance.PlayerProfile.CustomisationSelections;
 
-            sect.ColourOption = CustomisationManager.Instance.GetColourOptionWithId(preset.PresetContent.Color, true);
-            sect.PatternOption = CustomisationManager.Instance.GetSkinPatternOptionWithId(preset.PresetContent.Pattern, true);
-            sect.FaceplateOption = CustomisationManager.Instance.GetFaceplateOptionWithId(preset.PresetContent.Faceplate, true);
-            sect.CostumeTopOption = CustomisationManager.Instance.GetUpperCostumeWithId(preset.PresetContent.Upper, true);
-            sect.CostumeBottomOption = CustomisationManager.Instance.GetLowerCostumeWithId(preset.PresetContent.Lower, true);
-            sect.VictoryPoseOption = CustomisationManager.Instance.GetVictoryOptionWithId(preset.PresetContent.Victory, true);
-            sect.NameplateOption = CustomisationManager.Instance.GetNameplateOptionWithId(preset.PresetContent.Nameplate, true);
+            sect.ColourOption = CustomisationManager.Instance.GetColourOptionWithId(preset.PresetContent.Color.ItemId, true);
+            sect.PatternOption = CustomisationManager.Instance.GetSkinPatternOptionWithId(preset.PresetContent.Pattern.ItemId, true);
+            sect.FaceplateOption = CustomisationManager.Instance.GetFaceplateOptionWithId(preset.PresetContent.Faceplate.ItemId, true);
+            sect.CostumeTopOption = CustomisationManager.Instance.GetUpperCostumeWithId(preset.PresetContent.Upper.ItemId, true);
+            sect.CostumeBottomOption = CustomisationManager.Instance.GetLowerCostumeWithId(preset.PresetContent.Lower.ItemId, true);
+            sect.VictoryPoseOption = CustomisationManager.Instance.GetVictoryOptionWithId(preset.PresetContent.Victory.ItemId, true);
+            sect.NameplateOption = CustomisationManager.Instance.GetNameplateOptionWithId(preset.PresetContent.Nameplate.ItemId, true);
+            sect.NicknameOption = CustomisationManager.Instance.GetNicknameOptionWithId(preset.PresetContent.Nickname.ItemId, true);
 
-            NicknameOption nicknameOption = new();
-            nicknameOption.SetCMSData(nicknames?[preset.PresetContent.Nickname]);
-            sect.NicknameOption = nicknameOption;
-
-            PopulateWheel(sect, preset.PresetContent.FirstWheel);
-            PopulateWheel(sect, preset.PresetContent.SecondWheel);
+            PopulateWheel(preset.PresetContent.FirstWheel, sect.FirstWheelOptions);
+            PopulateWheel(preset.PresetContent.SecondWheel, sect.SecondWheelOptions);
 
             FGTServiceManager.GetService<EventService>().SetEventValue("LatestUserPreset", name);
 
@@ -223,18 +234,24 @@ namespace FGTools.Services
             }
         }
 
-        static void PopulateWheel(CustomisationSelections sect, List<string> wheel)
+        static void PopulateWheel(List<PresetItem> presetWheel, Il2CppReferenceArray<ItemDefinitionSO> wheel)
         {
             int i = 0;
 
-            foreach (var item in wheel)
+            foreach (var item in presetWheel)
             {
-                if (item.Contains("Emote"))
-                    sect.FirstWheelOptions[i] = CustomisationManager.Instance.GetEmoteOptionWithId(item, true);
-                else if (item.Contains("Emoji"))
-                    sect.FirstWheelOptions[i] = CustomisationManager.Instance.GetEmoticonOptionWithId(item, true);
-                else if (item.Contains("Phrase"))
-                    sect.FirstWheelOptions[i] = CustomisationManager.Instance.GetPhraseOptionWithId(item, true);
+                switch (item.GroupId)
+                {
+                    case "cosmetics_emotes":
+                        wheel[i] = CustomisationManager.Instance.GetEmoteOptionWithId(item.ItemId, true);
+                        break;
+                    case "cosmetics_emoticons":
+                        wheel[i] = CustomisationManager.Instance.GetEmoticonOptionWithId(item.ItemId, true);
+                        break;
+                    case "cosmetics_phrases":
+                        wheel[i] = CustomisationManager.Instance.GetPhraseOptionWithId(item.ItemId, true);
+                        break;
+                }
 
                 i++;
             }
@@ -260,8 +277,15 @@ namespace FGTools.Services
 
         PresetBase PresetFromPath(string path)
         {
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<PresetBase>(File.ReadAllText(path));
+            try
+            {
+                if (File.Exists(path))
+                    return JsonSerializer.Deserialize<PresetBase>(File.ReadAllText(path));
+            }
+            catch (Exception ex)
+            {
+                FGTLog(BepInEx.Logging.LogLevel.Error, GetType(), $"{nameof(PresetFromPath)}\n\n{ex}");
+            }
 
             return null;
         }
@@ -279,7 +303,7 @@ namespace FGTools.Services
                 catch { }
             }
 
-            FGTLog(BepInEx.Logging.LogLevel.Info, base.GetType(), $"Found \"{Presets.Count}\" presets.");
+            FGTLog(BepInEx.Logging.LogLevel.Info, GetType(), $"Found \"{Presets.Count}\" presets.");
             OnMenu = Broadcaster.Instance.Register<OnMainMenuDisplayed>(new Action<OnMainMenuDisplayed>(OnMenuEnter));
         }
 
