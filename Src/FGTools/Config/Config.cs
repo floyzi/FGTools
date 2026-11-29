@@ -213,9 +213,6 @@ namespace FGTools.Config
 
             #region DEFAULT
             LangFileName = ConfigFile.Bind(OptionsSect, "Localization File Name", "en", "Name of folder that will be used for FGTools localization");
-            LangFileName.SettingChanged += (sender, args) => {
-                //ConfigAction(true);
-            };
 
             UseBackupLocale = ConfigFile.Bind(OptionsSect, "Use Backup Localization", false, "Useful for people who translating FGTools to other languages. If enabled localization from server will be bypassed.");
 
@@ -341,9 +338,6 @@ namespace FGTools.Config
 
             #region PHYSICS
             DiveSens = ConfigFile.Bind(CPSect, "Dive Sensitivity", 70f, GetDesc("dive_sens"));
-            DiveSens.SettingChanged += (sender, args) => {
-                ConfigAction();
-            };
 
             OldPhysics = ConfigFile.Bind(CPSect, "Old Physics", false, GetDesc("old_char_phys"));
             DiveSens.SettingChanged += (sender, args) => {
@@ -396,9 +390,6 @@ namespace FGTools.Config
             };
 
             PowerupAmount = ConfigFile.Bind(PWSect, "Amount", (byte)255, GetDesc("powerup_amount"));
-            PowerupAmount.SettingChanged += (sender, args) => {
-                ConfigAction();
-            };
             #endregion
 
             #region FGC
