@@ -914,7 +914,6 @@ namespace FGTools.LocalServer
 
             if (playerAttackData.GetCurrentLap.LapState == TimeAttackLapState.InProgress || playerAttackData.GetCurrentLap.LapState == TimeAttackLapState.Finished)
             {
-                playerAttackData.CompleteLap();
                 playerAttackData.AddNewLap(TimeAttackUpdateType.Restart);
 
                 var checkManag = Resources.FindObjectsOfTypeAll<CheckpointManager>().FirstOrDefault();
@@ -944,6 +943,7 @@ namespace FGTools.LocalServer
                 return;
 
             MPGNetObject obj = null;
+
             if (State == ServerState.GameInProgress || State == ServerState.GameLoading && GlobalGameStateClient.Instance.NetObjectManager.TryGetNetObject(ConnectedPlayers[msg.clientNetworkID].NetId, out obj))
                ServerGameStateActions.Instance.RequestDestroy(obj);
 
