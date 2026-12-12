@@ -302,16 +302,18 @@ namespace FGTools.LocalServer
 
             //playerData.GetCurrentLap.ElapsedTime.Add(playerData.GetCurrentLap.CurrentLapTimeUpToSplit(0));
 
-            BroadcastMessage(new GameMessageServerTimeAttackRegistered()
-            {
-                RemoteId = evt.NetID.m_NetworkID,
-                LapState = TimeAttackLapState.InProgress,
-                LapCount = (ushort)playerData._lapData.Count,
-                MessageType = TimeAttackUpdateType.Split,
-                Deductions = new(playerData.GetCurrentLap.Deductions.ToArray()),
-                ElapsedTimes = new(playerData.GetCurrentLap.ElapsedTime.ToArray()),
-                PauseTime = 0.0f
-            });
+            
+            //may be needed for multiplayer but im not sure here
+            //BroadcastMessage(new GameMessageServerTimeAttackRegistered()
+            //{
+            //    RemoteId = evt.NetID.m_NetworkID,
+            //    LapState = TimeAttackLapState.InProgress,
+            //    LapCount = (ushort)playerData._lapData.Count,
+            //    MessageType = TimeAttackUpdateType.Split,
+            //    Deductions = new(playerData.GetCurrentLap.Deductions.ToArray()),
+            //    ElapsedTimes = new(playerData.GetCurrentLap.ElapsedTime.ToArray()),
+            //    PauseTime = 0.0f
+            //});
         }
 
         void OnTimeAttackStart(MPGNetObject evt)
